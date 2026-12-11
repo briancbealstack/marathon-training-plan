@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Marathon training calendar</title>
+<meta name="claude:search" content="A wall-calendar style training schedule counting down to a February 7 marathon. Each day shows the planned run, ride, or rest, color coded by workout type, with weekly mileage totals. Tap a day to mark it done. Like a printed race-training calendar or coach's plan.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, motivating but orderly
+   IDEA a running-track wall calendar pinned by the door: tartan red band, lane lines, bib numerals
+   PICTURE the calendar grid itself, weeks as lanes, the race day as the finish
+   COLOUR track red #c8452c ground band, white, ink; workout colors: easy blue, quality orange, long red, bike teal, rest grey
+   TYPE Archivo wide 800 for numerals + Archivo text
+   LAYOUT red band with title and countdown, legend, then 7-day grid plus weekly total; phone: each week a stacked list */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#17191c,#eceae6);--mute:light-dark(#62666d,#9da1a7);--line:light-dark(#e3e1dc,#2c2d30);--card:light-dark(#fafaf8,#1b1c1e);--track:#c8452c;--track2:light-dark(#a8361f,#e0603f);--easy:light-dark(#2d6fd6,#5b95ef);--qual:light-dark(#e07a12,#f2a03d);--long:light-dark(#b8261b,#ef5a4c);--bike:light-dark(#0f8f84,#3cc0b3);--rest:light-dark(#9a9ca1,#6f7277)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(4vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--track);color:#fff;position:relative;overflow:hidden;padding-block:clamp(24px,4vw,44px)}
+.top::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(180deg,transparent 0 46px,rgba(255,255,255,.22) 46px 48px);pointer-events:none}
+.top .wrap{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px 40px;align-items:end}
+.top h1{font-stretch:115%;font-weight:800;font-size:clamp(32px,5vw,52px);line-height:1.05;letter-spacing:-.02em;margin:0;text-wrap:balance}
+.top p{margin:8px 0 0;font-size:16px;max-width:52ch;opacity:.92}
+.figs{display:flex;gap:28px;flex-wrap:wrap}
+.fig{display:flex;flex-direction:column}
+.fig b{font-stretch:125%;font-weight:800;font-size:clamp(34px,5vw,56px);line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fig span{font-size:13px;opacity:.9}
+@media(max-width:720px){.top .wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="top">
+  <div class="wrap">
+    <div>
+      <h1>Road to February 7</h1>
+      <p>Daily plan from now to race day. Goal B: 4:45 (10:52/mi). Easy runs 10:45–11:45/mi, HR under ~145. Tap a day to mark it done.</p>
+    </div>
+    <div class="figs">
+      <div class="fig"><b id="cd">—</b><span>days to go</span></div>
+      <div class="fig"><b id="left">—</b><span>miles left in plan</span></div>
+      <div class="fig"><b id="done">0</b><span>days checked off</span></div>
+    </div>
+  </div>
+</header>
+
+<style>
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;padding-block:18px;font-size:14px;color:var(--mute)}
+.legend span{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.legend button{margin-left:auto;font:inherit;font-size:14px;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-height:40px;cursor:pointer}
+.legend button:focus-visible{outline:2px solid var(--track);outline-offset:2px}
+</style>
+<div class="wrap legend" id="legend">
+  <span><i style="background:var(--easy)"></i>Easy run</span>
+  <span><i style="background:var(--qual)"></i>Marathon-pace work</span>
+  <span><i style="background:var(--long)"></i>Long run</span>
+  <span><i style="background:var(--bike)"></i>Zone 2 bike</span>
+  <span><i style="background:var(--rest)"></i>Rest / strength</span>
+  <button id="reset" type="button">Clear checkmarks</button>
+</div>
+
+<style>
+.cal{padding-bottom:40px}
+.hdr,.wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) 92px;gap:6px}
+.hdr{position:sticky;top:0;background:var(--bg);z-index:2;padding:8px 0;font-size:13px;color:var(--mute);border-bottom:2px solid var(--ink)}
+.hdr div:last-child{text-align:right}
+.wk{padding:6px 0;border-bottom:1px solid var(--line)}
+.wkname{display:none}
+.day{position:relative;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 9px 10px 12px;min-height:108px;cursor:pointer;text-align:left;font:inherit;color:inherit;display:flex;flex-direction:column;gap:3px;transition:transform .12s}
+.day::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:4px;border-radius:0 3px 3px 0;background:var(--c)}
+.day:hover{transform:translateY(-1px)}
+.day:focus-visible{outline:2px solid var(--track);outline-offset:2px}
+.dt{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--mute)}
+.dt b{font-stretch:115%;font-size:17px;color:var(--ink);font-weight:800}
+.wo{font-size:14px;line-height:1.3;font-weight:600}
+.mi{font-stretch:120%;font-weight:800;font-size:20px;color:var(--c);line-height:1;font-variant-numeric:tabular-nums}
+.note{font-size:13px;color:var(--mute);line-height:1.3}
+.day.past{opacity:.45}
+.day.today{border:2px solid var(--track);box-shadow:0 0 0 3px color-mix(in srgb,var(--track) 18%,transparent)}
+.day.done::after{content:"✓";position:absolute;right:8px;bottom:6px;width:22px;height:22px;border-radius:50%;background:var(--c);color:#fff;font-size:13px;font-weight:800;display:grid;place-items:center}
+.day.race{background:var(--track);color:#fff;border-color:var(--track)}
+.day.race .dt,.day.race .dt b,.day.race .note,.day.race .mi{color:#fff}
+.tot{display:flex;flex-direction:column;justify-content:center;align-items:flex-end;text-align:right}
+.tot b{font-stretch:125%;font-weight:800;font-size:26px;line-height:1;font-variant-numeric:tabular-nums}
+.tot span{font-size:13px;color:var(--mute)}
+.tot em{font-style:normal;font-size:12px;font-weight:700;color:var(--track2);margin-top:4px}
+@media(max-width:720px){
+ .hdr{display:none}
+ .wk{grid-template-columns:minmax(0,1fr);gap:6px;padding:14px 0}
+ .wkname{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid var(--ink);padding-bottom:4px;font-weight:700}
+ .wkname em{font-style:normal;font-size:13px;color:var(--track2)}
+ .tot{display:none}
+ .day{min-height:0;display:grid;grid-template-columns:62px minmax(0,1fr) auto;column-gap:10px;align-items:center;padding:10px 12px 10px 14px}
+ .dt{flex-direction:column;align-items:flex-start;gap:0}
+ .note{grid-column:2/4}
+ .mi{grid-column:3;grid-row:1}
+ .day.done::after{right:auto;left:auto;position:static;grid-column:3;grid-row:2;justify-self:end}
+}
+</style>
+<main class="wrap cal">
+  <div class="hdr"><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div><div>Week</div></div>
+  <div id="weeks"></div>
+</main>
+
+<style>
+.foot{border-top:1px solid var(--line);padding-block:24px 40px;color:var(--mute);font-size:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px 32px}
+.foot h2{font-size:16px;color:var(--ink);margin:0 0 4px}
+.foot p{margin:0}
+</style>
+<footer class="wrap foot">
+  <div><h2>Fueling on long runs</h2><p>Gel every 25–30 min (60–75 g carbs/hr), 600–800 ml fluid/hr, 600–1,000 mg sodium/hr. Rehearse it every long run.</p></div>
+  <div><h2>Carb load (Feb 4–6)</h2><p>About 700–800 g carbs/day, low fiber and fat. Race morning: 130–180 g carbs 3 hours out, gel 15 min before.</p></div>
+  <div><h2>Race pacing</h2><p>Miles 1–6 at ~11:00, then 10:52 with HR ≤ ~150 to mile 20. Push only after 22 if you feel great.</p></div>
+</footer>
+
+<script>
+{
+const T={e:'easy',q:'qual',l:'long',b:'bike',r:'rest'};
+const W=[
+ {s:'2026-12-07',ph:'Build',d:[['r','Rest + strength'],['e','Easy + 6 strides',5],['q','3 @ marathon pace',6],['b','Bike 60′'],['e','Easy',4],['l','Long run, easy',14,'Sweat test: weigh before and after'],['b','Bike 60–90′']]},
+ {s:'2026-12-14',ph:'Cutback',d:[['r','Rest + strength'],['e','Easy + strides',4],['q','2 @ marathon pace',5],['b','Bike 45′'],['e','Easy',3],['l','Long run, easy',10],['r','Bike 60′ or rest']]},
+ {s:'2026-12-21',ph:'Build',d:[['r','Rest + strength'],['e','Easy + 6 strides',5],['q','4 @ marathon pace',7],['b','Bike 60′'],['e','Easy',4,'Christmas: move to Thu if needed'],['l','Long run, easy',16,'Full race fueling'],['b','Bike 60–90′']]},
+ {s:'2026-12-28',ph:'Build',d:[['r','Rest + strength'],['e','Easy + 6 strides',5],['q','4 @ marathon pace',7],['b','Bike 60′'],['e','Easy',4],['l','Long run, easy',18,'Last 2 can drift to goal pace'],['b','Bike 60′']]},
+ {s:'2027-01-04',ph:'Cutback',d:[['r','Rest + strength'],['e','Easy + strides',4],['q','3 @ marathon pace',6],['b','Bike 45′'],['e','Easy',4],['l','Long run, easy',12],['r','Bike 60′ or rest']]},
+ {s:'2027-01-11',ph:'Peak',d:[['r','Rest + strength'],['e','Easy + 6 strides',5],['q','5 @ marathon pace',8],['b','Bike 45′'],['e','Easy',4],['l','20-miler',20,'Dress rehearsal. Miles 15–18 at 10:50 decide your goal'],['r','Rest or spin 30′']]},
+ {s:'2027-01-18',ph:'Taper',d:[['r','Rest + strength'],['e','Easy + strides',5],['q','4 @ marathon pace',7],['b','Bike 45′'],['e','Easy',4],['l','Long run, easy',14],['r','Bike 45′ or rest']]},
+ {s:'2027-01-25',ph:'Taper',d:[['r','Rest + light strength','','Last strength session'],['e','Easy + strides',4],['q','3 @ marathon pace',6],['b','Easy spin 30′'],['e','Easy',3],['l','Long run, easy',10],['r','Rest']]},
+ {s:'2027-02-01',ph:'Race week',d:[['r','Rest','','Confirm logistics'],['e','Easy + 4 strides',4],['q','2 @ goal pace',3,'Lock in race kit'],['r','Rest or spin 20′','','Start carb loading'],['e','Shakeout',2,'Bib pickup · best sleep'],['r','Rest','','Lay out kit · early dinner'],['race','RACE DAY',26.2,'Start ~11:00/mi · gel every 25–30′']]}
+];
+const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const now=new Date();const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const DOW=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+let done={};try{done=JSON.parse(localStorage.getItem('mt-done')||'{}')}catch(e){}
+const save=()=>{try{localStorage.setItem('mt-done',JSON.stringify(done))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let left=0;
+const html=W.map(w=>{
+  const st=pd(w.s);let tot=0;
+  const days=w.d.map((x,i)=>{
+    const dt=new Date(st);dt.setDate(st.getDate()+i);const k=key(dt);
+    const[t,txt,mi,note]=x;if(typeof mi==='number'){tot+=mi;if(dt>=today)left+=mi}
+    const cls=['day'];if(t==='race')cls.push('race');if(dt<today)cls.push('past');if(+dt===+today)cls.push('today');if(done[k])cls.push('done');
+    const c=t==='race'?'#fff':'var(--'+T[t]+')';
+    return `<button type="button" class="${cls.join(' ')}" data-k="${k}" style="--c:${c}" aria-pressed="${!!done[k]}" aria-label="${DOW[i]} ${MON[dt.getMonth()]} ${dt.getDate()}: ${esc(txt)}${mi?' '+mi+' miles':''}">
+      <span class="dt"><span>${DOW[i]}</span><b>${MON[dt.getMonth()]} ${dt.getDate()}</b></span>
+      <span class="wo">${esc(txt)}</span>
+      ${mi?`<span class="mi">${mi}<small style="font-size:12px;font-weight:600"> mi</small></span>`:''}
+      ${note?`<span class="note">${esc(note)}</span>`:''}
+    </button>`}).join('');
+  const t=Math.round(tot*10)/10;
+  return `<section class="wk"><div class="wkname"><span>Week of ${MON[st.getMonth()]} ${st.getDate()}</span><em>${w.ph} · ${t} mi</em></div>${days}<div class="tot"><b>${t}</b><span>miles</span><em>${w.ph}</em></div></section>`;
+}).join('');
+document.getElementById('weeks').innerHTML=html;
+const race=pd('2027-02-07');
+document.getElementById('cd').textContent=Math.max(0,Math.round((race-today)/864e5));
+document.getElementById('left').textContent=Math.round(left);
+const count=()=>{document.getElementById('done').textContent=Object.keys(done).filter(k=>done[k]).length};
+count();
+document.getElementById('weeks').addEventListener('click',e=>{
+  const b=e.target.closest('.day');if(!b)return;const k=b.dataset.k;
+  done[k]=!done[k];if(!done[k])delete done[k];b.classList.toggle('done',!!done[k]);b.setAttribute('aria-pressed',!!done[k]);save();count();
+});
+document.getElementById('reset').addEventListener('click',()=>{done={};save();document.querySelectorAll('.day.done').forEach(b=>{b.classList.remove('done');b.setAttribute('aria-pressed','false')});count()});
+}
+</script>
+</body>
+</html>
